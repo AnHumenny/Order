@@ -1,7 +1,7 @@
 from typing import Optional, Sequence
 from sqlalchemy import select, update, delete
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.modules.products.gallery.schemas import ProductImageUpdate
+from app.modules.products.gallery.schemas import ProductImageRead
 from app.modules.products.gallery.models import ProductImage
 
 
@@ -44,7 +44,7 @@ class ProductImageRepository:
             self,
             image_id: int,
             update_data: dict,
-    ) -> Optional[ProductImageUpdate]:
+    ) -> ProductImageRead | None:
         """Update an image by ID with provided data."""
 
         await self.session.execute(
@@ -58,7 +58,7 @@ class ProductImageRepository:
         if not product_image:
             return None
 
-        return ProductImageUpdate.model_validate(product_image)
+        return ProductImageRead.model_validate(product_image)
 
 
     async def delete(self, image_id: int) -> dict:
