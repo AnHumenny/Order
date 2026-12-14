@@ -47,6 +47,7 @@ class OrderService:
             order_item = OrderItem(
                 product_id=item.product_id,
                 product_name=item.product.name,
+                sku=item.product.sku,
                 price=Decimal(item.product.price),
                 quantity=item.quantity,
             )
@@ -129,8 +130,9 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
             order_id=new_order.id,
             product_id=product.id,
             product_name=product.name,
+            sku=product.sku,
             price=current_price,
-            quantity=current_quantity
+            quantity=current_quantity,
         )
         db.add(order_item)
         total_amount += subtotal
@@ -141,6 +143,6 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
     return {
         "order_id": new_order.id,
         "amount": float(new_order.total_amount),
-        "currency": "EUR",
+        "currency": "USD",
         "expires_at": new_order.expires_at.isoformat() if new_order.expires_at else None,
     }
