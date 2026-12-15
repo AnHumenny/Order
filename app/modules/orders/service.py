@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 
 import stripe
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.cart.service import CartService
 from app.modules.orders.models import Order, OrderItem, OrderStatus
@@ -102,18 +102,25 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
             Order.status == OrderStatus.PENDING,
         )
         .order_by(Order.created_at.desc())
-        .with_for_update()
+        .with_for_update(of=Order)
     )
 
     old_orders = result.scalars().all()
 
-    for old_order in old_orders:
+    # Сохраняем обычные значения, чтобы rollback/commit
+    # не вызывали повторную загрузку ORM-объектов.
+    old_orders_data = [
+        (order.id, order.checkout_session_id)
+        for order in old_orders
+    ]
+
+    for old_order_id, checkout_session_id in old_orders_data:
 
         # Проверяем реальное состояние Stripe-сессии.
-        if old_order.checkout_session_id:
+        if checkout_session_id:
             try:
                 stripe_session = stripe.checkout.Session.retrieve(
-                    old_order.checkout_session_id
+                    checkout_session_id
                 )
 
             except stripe.error.StripeError as exc:
@@ -136,7 +143,7 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
                     detail=(
                         "You already have an active payment session. "
                         "Please complete it or wait until it expires. "
-                        f"Order ID: {old_order.id}"
+                        f"Order ID: {old_order_id}"
                     ),
                 )
 
@@ -149,7 +156,7 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
                     detail=(
                         "Your previous payment session is completed. "
                         "Waiting for payment confirmation. "
-                        f"Order ID: {old_order.id}"
+                        f"Order ID: {old_order_id}"
                     ),
                 )
 
@@ -169,7 +176,7 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
         # или у старого заказа вообще не было сессии.
 
         try:
-            await release_reservation(old_order.id)
+            await release_reservation(old_order_id)
 
         except InventoryError as exc:
             await db.rollback()
@@ -178,12 +185,16 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
                 status_code=409,
                 detail=(
                     f"Cannot release reservation for order "
-                    f"{old_order.id}: {exc}"
+                    f"{old_order_id}: {exc}"
                 ),
             ) from exc
 
         # Сохраняем старый заказ в истории.
-        old_order.status = OrderStatus.EXPIRED
+        await db.execute(
+            update(Order)
+            .where(Order.id == old_order_id)
+            .values(status=OrderStatus.EXPIRED)
+        )
 
         await db.commit()
 
