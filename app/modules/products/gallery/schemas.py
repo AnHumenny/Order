@@ -25,6 +25,8 @@ class ProductImageUpdate(BaseModel):
     alt_text: Optional[str] = Field(None, max_length=200)
     is_main: Optional[bool] = None
 
+    model_config = ConfigDict(from_attributes=True)
+
 
 class ProductImageRead(ProductImageBase):
     """Schema for reading product image data."""
