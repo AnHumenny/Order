@@ -33,6 +33,12 @@ Backend для интернет-магазина на FastAPI. Обеспечи�
 │   ├── env.py
 │   ├── README
 │   └── script.py.mako
+├── alembic_inventory
+│   ├── backup_versions/*
+│   ├── versions/*
+│   ├── env.py
+│   ├── README
+│   └── script.py.mako
 ├── app
 │   ├── core
 │   │   ├── config.py
@@ -42,6 +48,9 @@ Backend для интернет-магазина на FastAPI. Обеспечи�
 │   │   ├── rate_limiter.py
 │   │   ├── security.py
 │   │   └── session.py
+│   │   ├── inventory
+│   │   │   ├── models.py
+│   │   │   └── database.py
 │   ├── modules
 │   │   ├── analytics
 │   │   │   ├── repository.py
@@ -168,6 +177,7 @@ Backend для интернет-магазина на FastAPI. Обеспечи�
 | **Products** | Product catalog | `GET /products`, `GET /products/{id}` | ...
 | **Categories** | Product categories tree | `GET /categories`, `GET /categories/{id}/products` | ...
 | **Cart** | Shopping cart | `GET /cart`, `POST /cart/add`, `DELETE /cart/remove/{item_id}` | ...
+| **Inventory** | Products, Reservations, Stock
 | **Orders** | Order creation and history | `POST /orders/from-cart`, `POST /orders/checkout`, `DELETE /orders/my` | ...
 | **Payment** | Stripe & YooKassa integration | `POST /payment/stripe/create-checkout-session`, `POST /payment/yookassa/create-payment` | ...
 | **Analytics** | Purchase statistics | `GET /analytics/user-purchases`, `GET /analytics/user-stats` | ...

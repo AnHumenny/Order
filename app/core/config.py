@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     ENABLE_API_DOCS: bool = False
 
     DATABASE_URL: str = Field(..., description="Database URL")
+    INVENTORY_DATABASE_URL: Optional[str] = Field(
+        default=None,
+        description="Database URL for inventory database"
+    )
 
     FRONTEND_URL: str = Field(..., description="Frontend URL")
     REDIRECT_URL: str = Field(..., description="Base redirect URL for payments")

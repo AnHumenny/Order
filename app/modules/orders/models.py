@@ -121,6 +121,7 @@ class OrderItem(Base):
 
     product_id: Mapped[int] = mapped_column(nullable=False)
     product_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    sku: Mapped[str] = mapped_column(String(100), nullable=True, index=True)
 
     price: Mapped[Decimal] = mapped_column(
         Numeric(10, 2),

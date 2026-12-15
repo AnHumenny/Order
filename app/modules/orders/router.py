@@ -1,5 +1,6 @@
 from decimal import Decimal
-from typing import Any, Coroutine
+from sqlalchemy import select
+from app.inventory.service import release_reservation, InventoryError
 
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,30 +82,51 @@ async def delete_my_pending_orders(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     admin: User = Depends(get_current_admin),
-)  -> dict[str, str | int]:
-    """Delete all pending orders for the current user (admin only).
-
-    Removes all orders with PENDING status belonging to the authenticated user.
-    This operation requires admin privileges.
-
-    Args:
-        user: Current authenticated user (obtained via get_current_user dependency)
-        session: Async database session
-        admin: Admin user object (obtained via get_current_admin dependency)
-    """
+) -> dict[str, str | int]:
+    """Delete pending orders without active Stripe sessions."""
 
     result = await session.execute(
-        delete(Order).where(
+        select(Order).where(
             Order.user_id == user.id,
-            Order.status == OrderStatus.PENDING
+            Order.status == OrderStatus.PENDING,
         )
     )
+    orders = result.scalars().all()
+
+    # Не удаляем заказы с созданными Stripe-сессиями.
+    active_sessions = [
+        order.id for order in orders
+        if order.checkout_session_id
+    ]
+
+    if active_sessions:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Some orders have active payment sessions. "
+                f"Order IDs: {active_sessions}"
+            ),
+        )
+
+    # Освобождаем резервы.
+    try:
+        for order in orders:
+            await release_reservation(order.id)
+
+    except InventoryError as e:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot release inventory reservation: {e}",
+        ) from e
+
+    # Удаляем заказы после освобождения резервов.
+    for order in orders:
+        await session.delete(order)
 
     await session.commit()
 
-    deleted_count = result.rowcount if hasattr(result, 'rowcount') else 0
-
     return {
         "detail": "Pending orders deleted",
-        "deleted": deleted_count
+        "deleted": len(orders),
     }
