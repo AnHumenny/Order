@@ -83,6 +83,7 @@ class ProductService:
         return ProductMainRead(
             id=product.id,
             name=product.name,
+            sku=product.sku,
             description=description,
             price=product.price,
             is_active=product.is_active,
@@ -117,6 +118,7 @@ class ProductService:
         return ProductRead(
             id=product.id,
             name=product.name,
+            sku=product.sku,
             description=product.description,
             price=product.price,
             is_active=product.is_active,

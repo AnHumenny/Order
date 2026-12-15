@@ -76,6 +76,7 @@ class ProductRead(BaseModel):
 
     id: int
     name: str
+    sku: Optional[str] = None
     description: Optional[Dict[str, Any]] = None
     price: Decimal
     is_active: bool
@@ -92,6 +93,7 @@ class ProductMainRead(BaseModel):
 
     id: int
     name: str
+    sku: Optional[str] = None
     description: Optional[Dict[str, Any]] = None
     price: Decimal
     is_active: bool
