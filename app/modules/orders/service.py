@@ -136,26 +136,59 @@ async def checkout_cart(db: AsyncSession, user) -> dict:
 
             # Сессия ещё открыта — не разрешаем создавать второй платёж.
             if stripe_session.status == "open":
-                await db.rollback()
+                try:
+                    stripe.checkout.Session.expire(checkout_session_id)
+                except stripe.error.StripeError as exc:
+                    await db.rollback()
+                    raise HTTPException(
+                        status_code=502,
+                        detail="Unable to close previous payment session. Please try again later.",
+                    ) from exc
 
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "You already have an active payment session. "
-                        "Please complete it or wait until it expires. "
-                        f"Order ID: {old_order_id}"
-                    ),
-                )
+                stripe_session = stripe.checkout.Session.retrieve(checkout_session_id)
+
+                if stripe_session.status != "expired":
+                    await db.rollback()
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Previous payment session could not be closed.",
+                    )
 
             # Сессия завершена — ждём подтверждения webhook.
             if stripe_session.status == "complete":
+                if stripe_session.payment_status in {"paid", "no_payment_required"}:
+                    await db.rollback()
+
+                    from app.modules.private_modules.payment.stripe.stripe_service import (
+                        reconcile_completed_checkout_session,
+                    )
+
+                    reconciliation = await reconcile_completed_checkout_session(
+                        stripe_session,
+                        db,
+                    )
+
+                    if reconciliation.get("status") in {"success", "already paid"}:
+                        return {
+                            "order_id": old_order_id,
+                            "status": "paid",
+                            "payment_completed": True,
+                        }
+
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "Payment was completed, but order reconciliation "
+                            f"requires attention. Order ID: {old_order_id}"
+                        ),
+                    )
+
                 await db.rollback()
 
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        "Your previous payment session is completed. "
-                        "Waiting for payment confirmation. "
+                        "Payment session is completed, but payment is not confirmed yet. "
                         f"Order ID: {old_order_id}"
                     ),
                 )
