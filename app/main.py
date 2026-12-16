@@ -33,6 +33,7 @@ from app.modules.private_modules.payment.stripe.stripe_router import router as p
 from app.modules.analytics.router import router as analytics_router
 from app.modules.private_modules.currency.router import router as currencies_router
 from app.modules.private_modules.payment.yookassa.yookassa_router import router as yookassa_router
+from app.inventory.router import router as inventory_router
 
 setup_logging()
 
@@ -125,6 +126,7 @@ app.include_router(analytics_router, tags=["Analytics"])
 app.include_router(currencies_router, tags=["Currencies"])
 app.include_router(yookassa_router, tags=["YooKassa"])
 app.include_router(payment_router, tags=["Stripe"])
+app.include_router(inventory_router, tags=["Inventory"])
 
 
 @app.get("/scalar", include_in_schema=False)
