@@ -1,3 +1,4 @@
+# // TODO: добавить обработку при неудалённых заказах и истекшем токене
 from datetime import datetime, timezone, timedelta
 
 import stripe

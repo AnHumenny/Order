@@ -192,6 +192,6 @@ Backend для интернет-магазина на FastAPI. Обеспечи�
 - **SQLAlchemy 2.0** — ORM
 - **Alembic** — migrations
 - **JWT** — authentication
-- **Stripe** — payments
+- **Stripe** , - **ЮKassa** — payments
 - **Pydantic** — data validation
 ```
